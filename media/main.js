@@ -12,13 +12,22 @@
 
   let results = null;
   let activeIndex = 0;
+  let renderId = 0;
 
   window.addEventListener('message', (event) => {
     const message = event.data;
-    if (!message || message.type !== 'render') {
+    if (!message) {
+      return;
+    }
+    if (message.type === 'copied') {
+      showToast('Copied');
+      return;
+    }
+    if (message.type !== 'render') {
       return;
     }
     results = message.results;
+    renderId = message.renderId;
     if (!results.statements.some((statement) => statement.index === activeIndex)) {
       activeIndex = results.statements.length > 0 ? results.statements[0].index : 0;
     }
@@ -31,6 +40,26 @@
       return;
     }
     vscode.postMessage({ type: 'copy', format: formatSelect.value, index: statement.index });
+  });
+
+  contentEl.addEventListener('click', (event) => {
+    const target = event.target;
+    const button = target instanceof Element ? target.closest('button.cell-copy') : null;
+    if (!button) {
+      return;
+    }
+    const td = button.closest('td');
+    const tr = td ? td.closest('tr') : null;
+    if (!td || !tr || td.classList.contains('gutter')) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'copyCell',
+      renderId,
+      index: activeIndex,
+      row: tr.sectionRowIndex,
+      column: td.cellIndex - 1,
+    });
   });
 
   function activeStatement() {
@@ -208,14 +237,16 @@
         number.className = 'gutter';
         number.textContent = String(rowIndex + 1);
         tr.appendChild(number);
-        for (let columnIndex = 0; columnIndex < columns.length; columnIndex += 1) {
-          const td = document.createElement('td');
-          if (numericColumns[columnIndex]) {
-            td.classList.add('num');
-          }
-          appendCell(td, columnIndex < row.length ? row[columnIndex] : null);
-          tr.appendChild(td);
-        }
+  for (let columnIndex = 0; columnIndex < columns.length; columnIndex += 1) {
+    const td = document.createElement('td');
+    if (numericColumns[columnIndex]) {
+      td.classList.add('num');
+    }
+    const cell = columnIndex < row.length ? row[columnIndex] : null;
+    appendCell(td, cell);
+    td.appendChild(cellCopyButton());
+    tr.appendChild(td);
+  }
         tbody.appendChild(tr);
       });
     }
@@ -237,6 +268,22 @@
       return false;
     }
     return sawValue;
+  }
+
+  // The extension resolves the cell against its own snapshot and posts back 'copied',
+  // which shows the toast; this button only reports which cell was clicked.
+  function cellCopyButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cell-copy';
+    button.title = 'Copy cell value';
+    button.setAttribute('aria-label', 'Copy cell value');
+    button.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">' +
+      '<path fill="currentColor" d="M6 2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H6zm0 1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>' +
+      '<path fill="currentColor" d="M3 5h-.5A1.5 1.5 0 0 0 1 6.5v6A1.5 1.5 0 0 0 2.5 14h6a1.5 1.5 0 0 0 1.5-1.5V12H9v.5a.5.5 0 0 1-.5.5h-6a.5.5 0 0 1-.5-.5v-6a.5.5 0 0 1 .5-.5H3V5z"/>' +
+      '</svg>';
+    return button;
   }
 
   function appendCell(td, cell) {
@@ -301,6 +348,24 @@
     div.className = 'empty';
     div.textContent = text;
     return div;
+  }
+
+  const toast = document.createElement('div');
+  toast.id = 'toast';
+  toast.setAttribute('role', 'status');
+  document.body.appendChild(toast);
+
+  let toastTimer = undefined;
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('visible');
+    if (toastTimer !== undefined) {
+      clearTimeout(toastTimer);
+    }
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+      toastTimer = undefined;
+    }, 1500);
   }
 
   render();

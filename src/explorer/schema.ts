@@ -57,7 +57,7 @@ function readFrom(db: DatabaseSync): DbSchema {
 function readColumns(db: DatabaseSync, objectName: string): ColumnInfo[] {
   let rows: Array<Record<string, unknown>>;
   try {
-    rows = db.prepare(`pragma table_xinfo(${quoteIdentifier(objectName)})`).all() as Array<Record<string, unknown>>;
+    rows = db.prepare(`pragma table_xinfo(${objectName})`).all() as Array<Record<string, unknown>>;
   } catch {
     return [];
   }
@@ -74,8 +74,4 @@ function readColumns(db: DatabaseSync, objectName: string): ColumnInfo[] {
       hidden: hidden === 1,
     };
   });
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
 }

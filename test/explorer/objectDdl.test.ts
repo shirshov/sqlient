@@ -54,20 +54,16 @@ describe('buildCreateStatement', () => {
 
   it('explains when the stored definition is unavailable', () => {
     expect(buildCreateStatement(object({ name: 'idx', type: 'index' }))).toBe(
-      '-- The stored definition of index "idx" is not available.\n',
+      '-- The stored definition of index idx is not available.\n',
     );
   });
 });
 
 describe('buildDropStatement', () => {
   it('builds DROP ... IF EXISTS for every object type', () => {
-    expect(buildDropStatement(object({ name: 'users', type: 'table' }))).toBe('DROP TABLE IF EXISTS "users";\n');
-    expect(buildDropStatement(object({ name: 'v', type: 'view' }))).toBe('DROP VIEW IF EXISTS "v";\n');
-    expect(buildDropStatement(object({ name: 'idx', type: 'index' }))).toBe('DROP INDEX IF EXISTS "idx";\n');
-    expect(buildDropStatement(object({ name: 'trg', type: 'trigger' }))).toBe('DROP TRIGGER IF EXISTS "trg";\n');
-  });
-
-  it('quotes identifiers with embedded quotes', () => {
-    expect(buildDropStatement(object({ name: 'a"b', type: 'table' }))).toBe('DROP TABLE IF EXISTS "a""b";\n');
+    expect(buildDropStatement(object({ name: 'users', type: 'table' }))).toBe('DROP TABLE IF EXISTS users;\n');
+    expect(buildDropStatement(object({ name: 'v', type: 'view' }))).toBe('DROP VIEW IF EXISTS v;\n');
+    expect(buildDropStatement(object({ name: 'idx', type: 'index' }))).toBe('DROP INDEX IF EXISTS idx;\n');
+    expect(buildDropStatement(object({ name: 'trg', type: 'trigger' }))).toBe('DROP TRIGGER IF EXISTS trg;\n');
   });
 });

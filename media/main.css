@@ -185,6 +185,7 @@ table {
 
 th,
 td {
+  position: relative;
   padding: 2px 10px;
   text-align: left;
   white-space: nowrap;
@@ -239,6 +240,28 @@ td.num {
   vertical-align: bottom;
 }
 
+td .cell-copy {
+  display: none;
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  padding: 1px 2px;
+  line-height: 0;
+  border: none;
+  border-radius: 3px;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+
+td:hover .cell-copy {
+  display: inline-flex;
+}
+
+.cell-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.3));
+}
+
 .null {
   font-style: italic;
   opacity: 0.6;
@@ -271,4 +294,24 @@ td.num {
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
   white-space: pre;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 3px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out;
+  z-index: 10;
+}
+
+#toast.visible {
+  opacity: 1;
 }

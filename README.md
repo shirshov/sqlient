@@ -64,6 +64,8 @@ statement.
   numbers, dim italic `NULL`, `BLOB (n bytes)` cells, and duplicate columns distinguished
   as `name`, `name#2`.
 - Copy the active result as **CSV**, **JSON**, or **TSV** from the toolbar.
+- Hovering any cell shows a copy icon in its top-right corner; clicking it copies the full
+  cell value to the clipboard and briefly shows a "Copied" toast.
 - Errors show the SQLite message, the statement index, and the source line.
 - The SQL that produced a result is available under the "SQL · line N" disclosure.
 
@@ -94,8 +96,9 @@ as a schema tree. Discovery runs automatically and refreshes on demand.
   it).
 - Every table, view, index, and trigger node has **New CREATE query** and **New DROP query**
   actions (inline buttons and right-click menu). CREATE opens the stored definition with
-  `IF NOT EXISTS`; DROP opens `DROP ... IF EXISTS "<name>";`. Tables also have **New SELECT
-  query**, which opens a `SELECT` listing the table's visible columns.
+  `IF NOT EXISTS`; DROP opens `DROP ... IF EXISTS name;`. Tables also have **New SELECT
+  query**, which opens a `SELECT` listing the table's visible columns. Generated SQL never
+  quotes identifiers.
 - Each database node and each **Tables** section node has a **New query** action that opens
   an empty SQL editor containing only the `--#db` directive.
 - Left-clicking a node name performs no action; use the inline buttons or the right-click

@@ -2,7 +2,7 @@
   "name": "sqlient",
   "displayName": "SQLient",
   "description": "An SQLite workbench for VS Code, tailored for Cloudflare and mobile development.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "AlexShirshov",
   "license": "MIT",
   "repository": {

@@ -4,10 +4,8 @@ import type { DbObjectInfo, DbObjectType } from './types';
  * Returns the object's stored CREATE statement, made idempotent with `IF NOT EXISTS`.
  */
 export function buildCreateStatement(object: DbObjectInfo): string {
-  const quoted = quoteIdentifier(object.name);
-
   if (!object.sql) {
-    return `-- The stored definition of ${object.type} ${quoted} is not available.\n`;
+    return `-- The stored definition of ${object.type} ${object.name} is not available.\n`;
   }
 
   const create = addIfNotExists(object.sql, object.type);
@@ -16,7 +14,7 @@ export function buildCreateStatement(object: DbObjectInfo): string {
 
 /** Returns a `DROP ... IF EXISTS` statement for the object. */
 export function buildDropStatement(object: DbObjectInfo): string {
-  return `DROP ${object.type.toUpperCase()} IF EXISTS ${quoteIdentifier(object.name)};\n`;
+  return `DROP ${object.type.toUpperCase()} IF EXISTS ${object.name};\n`;
 }
 
 function addIfNotExists(sql: string, type: DbObjectType): string {
@@ -51,8 +49,4 @@ function addIfNotExists(sql: string, type: DbObjectType): string {
     default:
       return trimmed;
   }
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
 }

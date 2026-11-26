@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import type { QueryResults } from '../types';
+import type { Cell, QueryResults } from '../types';
 import { serializeResult, type CopyFormat } from './serialize';
 
 interface CopyMessage {
@@ -13,13 +13,22 @@ interface ReadyMessage {
   type: 'ready';
 }
 
-type WebviewMessage = CopyMessage | ReadyMessage;
+interface CopyCellMessage {
+  type: 'copyCell';
+  index: number;
+  renderId: number;
+  row: number;
+  column: number;
+}
+
+type WebviewMessage = CopyMessage | ReadyMessage | CopyCellMessage;
 
 export class ResultsView implements vscode.WebviewViewProvider {
   public static readonly viewId = 'sqlient.results';
 
   private view: vscode.WebviewView | undefined;
   private latest: QueryResults | undefined;
+  private renderId = 0;
 
   public constructor(private readonly extensionUri: vscode.Uri) {}
 
@@ -42,6 +51,7 @@ export class ResultsView implements vscode.WebviewViewProvider {
 
   public async showResults(results: QueryResults): Promise<void> {
     this.latest = results;
+    this.renderId += 1;
 
     if (this.view) {
       // Reveal the panel without moving keyboard focus off the editor.
@@ -57,17 +67,21 @@ export class ResultsView implements vscode.WebviewViewProvider {
       }
     }
 
-    this.postResults(results);
+    this.postResults(results, this.renderId);
   }
 
-  private postResults(results: QueryResults): void {
-    void this.view?.webview.postMessage({ type: 'render', results });
+  private postResults(results: QueryResults, renderId: number): void {
+    void this.view?.webview.postMessage({
+      type: 'render',
+      results,
+      renderId,
+    });
   }
 
   private async handleMessage(message: WebviewMessage): Promise<void> {
     if (message.type === 'ready') {
       if (this.latest) {
-        this.postResults(this.latest);
+        this.postResults(this.latest, this.renderId);
       }
       return;
     }
@@ -83,7 +97,32 @@ export class ResultsView implements vscode.WebviewViewProvider {
         `SQLient: copied statement ${message.index} as ${message.format.toUpperCase()}`,
         2500,
       );
+      return;
     }
+
+    if (message.type === 'copyCell') {
+      await this.copyCell(message);
+    }
+  }
+
+  private async copyCell(message: CopyCellMessage): Promise<void> {
+    // The webview's DOM reflects the last render it received; ignore clicks from an older
+    // snapshot if results were replaced in the meantime.
+    if (message.renderId !== this.renderId) {
+      return;
+    }
+    if (![message.index, message.row, message.column].every((value) => Number.isInteger(value) && value >= 0)) {
+      return;
+    }
+
+    const statement = this.latest?.statements.find((entry) => entry.index === message.index);
+    const cell = statement?.rows?.[message.row]?.[message.column];
+    if (cell === undefined) {
+      return;
+    }
+
+    await vscode.env.clipboard.writeText(cellToText(cell));
+    void this.view?.webview.postMessage({ type: 'copied' });
   }
 
   private buildHtml(webview: vscode.Webview): string {
@@ -118,4 +157,20 @@ export class ResultsView implements vscode.WebviewViewProvider {
 </body>
 </html>`;
   }
+}
+
+function cellToText(cell: Cell): string {
+  if (cell === null) {
+    return 'NULL';
+  }
+  if (typeof cell === 'string') {
+    return cell;
+  }
+  if (typeof cell === 'number') {
+    return String(cell);
+  }
+  if (cell.$type === 'bigint') {
+    return cell.value;
+  }
+  return `0x${cell.hex}`;
 }

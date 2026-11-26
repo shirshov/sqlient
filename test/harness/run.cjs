@@ -384,6 +384,85 @@ async function main() {
     assert.equal(renders.length, 1);
   });
 
+  test('copies a long text cell and reports it back to the webview', async () => {
+    const value = 'x'.repeat(300);
+    vscodeMock.window.activeTextEditor = makeEditor(makeDocument({ text: `select '${value}' as payload;` }));
+    await runQuery();
+
+    const render = lastRender(view.webview);
+    const statement = render.results.statements[0];
+    const copiedCount = view.webview.messages.filter((message) => message.type === 'copied').length;
+
+    view.webview.receive({
+      type: 'copyCell',
+      renderId: render.renderId,
+      index: statement.index,
+      row: 0,
+      column: 0,
+    });
+    await tick();
+
+    assert.equal(clipboard[clipboard.length - 1], value, 'the full value must be copied, not the truncated grid text');
+    assert.equal(
+      view.webview.messages.filter((message) => message.type === 'copied').length,
+      copiedCount + 1,
+      'a copied confirmation should be posted so the webview can show a toast',
+    );
+  });
+
+  test('copies every cell kind — string, number, NULL, bigint, blob', async () => {
+    vscodeMock.window.activeTextEditor = makeEditor(
+      makeDocument({ text: "select 'txt' as s, 42 as n, NULL as nil, 9007199254740993 as big, x'0148aa' as blob;" }),
+    );
+    await runQuery();
+
+    const render = lastRender(view.webview);
+    const index = render.results.statements[0].index;
+    const expected = ['txt', '42', 'NULL', '9007199254740993', '0x0148aa'];
+    for (let column = 0; column < expected.length; column += 1) {
+      view.webview.receive({ type: 'copyCell', index, renderId: render.renderId, row: 0, column });
+      await tick();
+      assert.equal(clipboard[clipboard.length - 1], expected[column], `column ${column} should copy as text`);
+    }
+  });
+
+  test('ignores a copy request from a stale render', async () => {
+    vscodeMock.window.activeTextEditor = makeEditor(makeDocument({ text: "select 'old' as v;" }));
+    await runQuery();
+    const stale = lastRender(view.webview);
+
+    vscodeMock.window.activeTextEditor = makeEditor(makeDocument({ text: "select 'fresh' as v;" }));
+    await runQuery();
+
+    const before = clipboard.length;
+    view.webview.receive({
+      type: 'copyCell',
+      renderId: stale.renderId,
+      index: stale.results.statements[0].index,
+      row: 0,
+      column: 0,
+    });
+    await tick();
+
+    assert.equal(clipboard.length, before, 'a stale snapshot should be ignored');
+  });
+
+  test('ignores out-of-bounds cell coordinates', async () => {
+    vscodeMock.window.activeTextEditor = makeEditor(makeDocument({ text: "select 'v' as v;" }));
+    await runQuery();
+
+    const render = lastRender(view.webview);
+    const index = render.results.statements[0].index;
+    const before = clipboard.length;
+    view.webview.receive({ type: 'copyCell', renderId: render.renderId, index, row: 99, column: 99 });
+    await tick();
+    assert.equal(clipboard.length, before);
+
+    view.webview.receive({ type: 'copyCell', renderId: render.renderId, index, row: -1, column: 0 });
+    await tick();
+    assert.equal(clipboard.length, before, 'negative coordinates must be rejected');
+  });
+
   test('inserts the #db directive from the browse command', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlient-browse-'));
     const dbPath = path.join(tempDir, 'picked.db');
@@ -502,7 +581,7 @@ async function main() {
     const document = openedDocuments[openedDocuments.length - 1];
     assert.ok(document, 'a document should be opened');
     assert.equal(document.languageId, 'sql');
-    assert.equal(document.text, '--#db /tmp/app.db\nSELECT "id", "na""me" from "weird""table";\n');
+    assert.equal(document.text, '--#db /tmp/app.db\nSELECT id, na"me from weird"table;\n');
   });
 
   test('opens a CREATE query for an object via the inline action', async () => {
@@ -534,7 +613,7 @@ async function main() {
     const document = openedDocuments[openedDocuments.length - 1];
     assert.ok(document, 'a document should be opened');
     assert.equal(document.languageId, 'sql');
-    assert.equal(document.text, '--#db /tmp/app.db\nDROP INDEX IF EXISTS "idx_users";\n');
+    assert.equal(document.text, '--#db /tmp/app.db\nDROP INDEX IF EXISTS idx_users;\n');
   });
 
   test('opens an empty query with the directive for a database node', async () => {
